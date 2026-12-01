@@ -144,6 +144,10 @@ export async function printToPdf(htmlPath: string, pdfPath: string): Promise<voi
     "--no-first-run",
     "--no-default-browser-check",
     "--no-pdf-header-footer",
+    // A window the size of the 16:9 print page, so the page script fits
+    // slide content to the page even if the browser skips "beforeprint"
+    "--window-size=1280,720",
+    "--hide-scrollbars",
     // Let fonts and the page script settle before printing
     "--virtual-time-budget=10000",
     `--print-to-pdf=${pdfPath}`,

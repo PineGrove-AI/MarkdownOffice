@@ -300,6 +300,8 @@ Within a slide:
 * Raw HTML in a ```` ```{=html} ```` block is passed through untouched, for diagrams, SVGs or custom layouts. The Markdown content styles don't apply inside it, but the design's classes (`.reveal`, `.stack`, `.body`, `.eyebrow`, ...) and theme variables (`var(--brand)`, `var(--ink-2)`, ...) do. Local images in `<img src>` and SVG `<image href>` are embedded like Markdown images. Longer HTML can live in its own file: `!include diagram.html` inserts it as a raw HTML block.
 * `> blockquotes` render as call-outs; code blocks, tables and images are styled to match.
 
+The header and footer always keep their place. Content that doesn't fit between them is scaled down until it does, so a slide looks the same at any window size, aspect ratio or browser zoom level, and in print. Below 50% the text would be too small to read, so content that still doesn't fit scrolls instead (and the browser console warns about it). That's the cue to split the slide with `---`.
+
 Content before the first `#` heading is ignored - the title slide is generated automatically from the front matter and branding config, and left out when the document has no `doc-title` or `doc-subtitle`.
 
 ### Slide attributes

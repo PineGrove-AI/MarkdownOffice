@@ -29,10 +29,17 @@
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 
-  --pad-x: clamp(32px, 7vw, 120px);
-  --pad-y: clamp(56px, 8vh, 96px);
-  --gap-title: clamp(28px, 4vh, 56px);
-  --gap-item: clamp(16px, 2vh, 28px);
+  /* Sizing units. All sizes scale with these rather than the raw viewport.
+     --vw is capped at 16:9, so on a wide or short window the type scales
+     with the height instead of overflowing the slide. Printing pins both
+     to the 16:9 page (see the print section). */
+  --vh: 1svh;
+  --vw: min(1vw, 1.7778 * var(--vh));
+
+  --pad-x: clamp(32px, 7 * var(--vw), 120px);
+  --pad-y: clamp(56px, 8 * var(--vh), 96px);
+  --gap-title: clamp(28px, 4 * var(--vh), 56px);
+  --gap-item: clamp(16px, 2 * var(--vh), 28px);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -61,7 +68,7 @@ body {
 section.slide {
   background: var(--bg);
   color: var(--ink);
-  height: 100svh;
+  height: calc(100 * var(--vh));
   scroll-snap-align: start;
   box-sizing: border-box;
   padding: var(--pad-y) var(--pad-x);
@@ -88,6 +95,14 @@ section.slide::before {
 /* make sure all slide content sits above the texture */
 section.slide > * { position: relative; z-index: 1; }
 
+/* Header and footer keep their size; the area between them (.center-y, or
+   .cover-body on cover slides) gets whatever height is left, never more.
+   Content that doesn't fit is scaled down by the fit script in index.astro,
+   and scrolls inside that area (.overfull) if it doesn't fit even then. */
+section.slide > :is(.deck-header, .deck-footer, .meta) { flex-shrink: 0; }
+section.slide > :is(.center-y, .cover-body) { min-height: 0; }
+section.slide.overfull > :is(.center-y, .cover-body) { overflow-y: auto; }
+
 /* disable the texture on dark/green slides */
 section.slide.dark::before,
 section.slide.cover::before { display: none; }
@@ -105,7 +120,7 @@ section.slide.cream { background: var(--bg-cream); }
 
 /* ---------- shared elements ---------- */
 .eyebrow {
-  font-size: clamp(11px, 1.2vw, 20px);
+  font-size: clamp(11px, 1.2 * var(--vw), 20px);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   font-weight: 600;
@@ -114,7 +129,7 @@ section.slide.cream { background: var(--bg-cream); }
   margin: 0;
 }
 .title {
-  font-size: clamp(28px, 3.8vw, 64px);
+  font-size: clamp(28px, 3.8 * var(--vw), 64px);
   font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1.04;
@@ -122,7 +137,7 @@ section.slide.cream { background: var(--bg-cream); }
   text-wrap: balance;
 }
 .subtitle {
-  font-size: clamp(18px, 2.2vw, 40px);
+  font-size: clamp(18px, 2.2 * var(--vw), 40px);
   font-weight: 500;
   letter-spacing: -0.015em;
   line-height: 1.18;
@@ -131,7 +146,7 @@ section.slide.cream { background: var(--bg-cream); }
   text-wrap: pretty;
 }
 .body {
-  font-size: clamp(14px, 1.4vw, 24px);
+  font-size: clamp(14px, 1.4 * var(--vw), 24px);
   font-weight: 400;
   line-height: 1.4;
   color: var(--ink-3);
@@ -139,7 +154,7 @@ section.slide.cream { background: var(--bg-cream); }
   text-wrap: pretty;
 }
 .small {
-  font-size: clamp(12px, 1.1vw, 20px);
+  font-size: clamp(12px, 1.var(--vw), 20px);
   line-height: 1.4;
   color: var(--ink-3);
   margin: 0;
@@ -164,20 +179,20 @@ section.slide.cream { background: var(--bg-cream); }
 .deck-header {
   display: flex; justify-content: space-between; align-items: center;
   font-family: var(--font-mono);
-  font-size: clamp(10px, 1.1vw, 18px);
+  font-size: clamp(10px, 1.var(--vw), 18px);
   letter-spacing: 0.12em; text-transform: uppercase;
   color: var(--ink-3);
 }
 section.slide.dark .deck-header { color: color-mix(in srgb, var(--on-dark) 50%, transparent); }
-.deck-header .brand { display: flex; align-items: center; gap: clamp(8px, 0.8vw, 14px); font-weight: 600; }
-.deck-header .brand .brand-logo { height: clamp(18px, 1.8vw, 32px); }
+.deck-header .brand { display: flex; align-items: center; gap: clamp(8px, 0.8 * var(--vw), 14px); font-weight: 600; }
+.deck-header .brand .brand-logo { height: clamp(18px, 1.8 * var(--vw), 32px); }
 
 .deck-footer {
   margin-top: auto;
-  padding-top: clamp(12px, 2vh, 24px);
+  padding-top: clamp(12px, 2 * var(--vh), 24px);
   display: flex; justify-content: space-between; align-items: center;
   font-family: var(--font-mono);
-  font-size: clamp(10px, 1vw, 16px);
+  font-size: clamp(10px, var(--vw), 16px);
   letter-spacing: 0.12em; text-transform: uppercase;
   color: var(--ink-3); opacity: 0.55;
 }
@@ -193,24 +208,24 @@ section.slide.cover {
   background: var(--bg-cover); color: var(--on-dark);
   justify-content: space-between;
 }
-.cover .logo-mark { height: clamp(24px, 3vw, 48px); vertical-align: middle; margin-left: clamp(4px, 0.5vw, 8px); }
+.cover .logo-mark { height: clamp(24px, 3 * var(--vw), 48px); vertical-align: middle; margin-left: clamp(4px, 0.5 * var(--vw), 8px); }
 .cover .cover-byline {
   display: inline-flex; align-items: center; justify-content: center;
   color: color-mix(in srgb, var(--on-dark) 60%, transparent);
-  margin-top: clamp(8px, 1vh, 16px);
+  margin-top: clamp(8px, var(--vh), 16px);
 }
-.cover .cover-body { display: flex; flex-direction: column; gap: clamp(20px, 3vh, 40px); flex: 1; justify-content: center; }
-.cover .cover-cols { display: flex; align-items: center; gap: clamp(40px, 6vw, 120px); }
-.cover .cover-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: center; gap: clamp(20px, 3vh, 40px); }
+.cover .cover-body { display: flex; flex-direction: column; gap: clamp(20px, 3 * var(--vh), 40px); flex: 1; justify-content: center; }
+.cover .cover-cols { display: flex; align-items: center; gap: clamp(40px, 6 * var(--vw), 120px); }
+.cover .cover-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: center; gap: clamp(20px, 3 * var(--vh), 40px); }
 .cover .wordmark {
-  font-size: clamp(40px, 6vw, 96px); font-weight: 700;
+  font-size: clamp(40px, 6 * var(--vw), 96px); font-weight: 700;
   letter-spacing: -0.04em; line-height: 1;
   display: flex; align-items: baseline; gap: 6px;
 }
 .cover .wordmark .pine { color: var(--on-dark); }
 .cover .wordmark .grove { color: var(--brand); }
 .cover .tagline {
-  font-size: clamp(32px, 5vw, 80px); font-weight: 600;
+  font-size: clamp(32px, 5 * var(--vw), 80px); font-weight: 600;
   letter-spacing: -0.03em; line-height: 1.1;
   color: var(--on-dark); text-wrap: balance;
   margin: 0;
@@ -220,40 +235,40 @@ section.slide.cover {
   display: flex; justify-content: space-between; align-items: flex-end;
   color: color-mix(in srgb, var(--on-dark) 60%, transparent);
   font-family: var(--font-mono);
-  font-size: clamp(10px, 1vw, 16px); letter-spacing: 0.18em; text-transform: uppercase;
+  font-size: clamp(10px, var(--vw), 16px); letter-spacing: 0.18em; text-transform: uppercase;
 }
 .cover .meta .right { text-align: right; }
 
 /* subtitle + body on cover-style slides (e.g. a closing slide) */
-.cover .cover-subtitle { color: color-mix(in srgb, var(--on-dark) 50%, transparent); margin-top: clamp(12px, 2vh, 24px); }
+.cover .cover-subtitle { color: color-mix(in srgb, var(--on-dark) 50%, transparent); margin-top: clamp(12px, 2 * var(--vh), 24px); }
 .cover .cover-subtitle em { font-style: normal; color: var(--brand); }
 .cover .cover-content { align-items: center; }
 .cover .cover-content p {
-  font-size: clamp(18px, 2.2vw, 40px);
+  font-size: clamp(18px, 2.2 * var(--vw), 40px);
   font-weight: 500;
   letter-spacing: -0.015em;
   line-height: 1.18;
   color: color-mix(in srgb, var(--on-dark) 50%, transparent);
-  margin: clamp(12px, 2vh, 24px) 0 0;
+  margin: clamp(12px, 2 * var(--vh), 24px) 0 0;
   text-wrap: pretty;
 }
 .cover .cover-content em { font-style: normal; color: var(--brand); }
 
 /* ---------- layout utilities ---------- */
 .stack { display: flex; flex-direction: column; gap: var(--gap-item); }
-.stack-tight { display: flex; flex-direction: column; gap: clamp(8px, 1vh, 16px); }
-.stack-loose { display: flex; flex-direction: column; gap: clamp(20px, 3.5vh, 48px); }
-.row { display: flex; gap: clamp(32px, 5vw, 80px); align-items: flex-start; }
+.stack-tight { display: flex; flex-direction: column; gap: clamp(8px, var(--vh), 16px); }
+.stack-loose { display: flex; flex-direction: column; gap: clamp(20px, 3.5 * var(--vh), 48px); }
+.row { display: flex; gap: clamp(32px, 5 * var(--vw), 80px); align-items: flex-start; }
 .grow { flex: 1 1 0; min-width: 0; }
-.center-y { display: flex; flex-direction: column; justify-content: flex-start; flex: 1; padding-top: clamp(24px, 6vh, 80px); }
-.centered { align-items: center; text-align: center; margin-top: 20vh; }
+.center-y { display: flex; flex-direction: column; justify-content: flex-start; flex: 1; padding-top: clamp(24px, 6 * var(--vh), 80px); }
+.centered { align-items: center; text-align: center; margin-top: calc(20 * var(--vh)); }
 
 /* ---------- markdown content ---------- */
 /* Everything below the title block on a generated slide lives in .content.
    These rules give plain pandoc HTML the same typography as the
    hand-written .body / .subtitle / .eyebrow elements above. */
 .content {
-  font-size: clamp(14px, 1.4vw, 24px);
+  font-size: clamp(14px, 1.4 * var(--vw), 24px);
   line-height: 1.4;
   color: var(--ink-3);
 }
@@ -274,7 +289,7 @@ section.slide.dark .content a { color: var(--brand); }
 }
 
 .content h3 {
-  font-size: clamp(18px, 2.2vw, 40px);
+  font-size: clamp(18px, 2.2 * var(--vw), 40px);
   font-weight: 700;
   letter-spacing: -0.015em;
   line-height: 1.18;
@@ -284,19 +299,19 @@ section.slide.dark .content a { color: var(--brand); }
 section.slide.dark .content h3 { color: var(--on-dark); }
 .content h4, .content h5, .content h6 {
   font-family: var(--font-mono);
-  font-size: clamp(11px, 1.2vw, 20px);
+  font-size: clamp(11px, 1.2 * var(--vw), 20px);
   letter-spacing: 0.18em;
   text-transform: uppercase;
   font-weight: 600;
 }
 
 .content ul, .content ol {
-  display: flex; flex-direction: column; gap: clamp(8px, 1.2vh, 18px);
+  display: flex; flex-direction: column; gap: clamp(8px, 1.2 * var(--vh), 18px);
   padding-left: 1.4em;
 }
 .content li::marker { color: var(--brand-deep); font-weight: 700; }
 section.slide.dark .content li::marker { color: var(--brand); }
-.content li > ul, .content li > ol { margin-top: clamp(6px, 0.8vh, 12px); font-size: 0.9em; }
+.content li > ul, .content li > ol { margin-top: clamp(6px, 0.8 * var(--vh), 12px); font-size: 0.9em; }
 
 .content code {
   font-family: var(--font-mono);
@@ -309,12 +324,12 @@ section.slide.dark .content li::marker { color: var(--brand); }
 }
 section.slide.dark .content :not(pre) > code { background: color-mix(in srgb, var(--on-dark) 8%, transparent); }
 .content pre {
-  font-size: clamp(11px, 1.05vw, 18px);
+  font-size: clamp(11px, 1.05 * var(--vw), 18px);
   line-height: 1.5;
   background: var(--bg-cream);
   border: 1px solid var(--line);
   border-radius: 12px;
-  padding: clamp(12px, 1.6vh, 24px) clamp(14px, 1.4vw, 28px);
+  padding: clamp(12px, 1.6 * var(--vh), 24px) clamp(14px, 1.4 * var(--vw), 28px);
   overflow: auto;
   color: var(--ink-2);
 }
@@ -328,8 +343,8 @@ section.slide.dark .content pre {
 
 .content blockquote {
   border-left: 3px solid var(--callout);
-  padding-left: clamp(12px, 1.5vw, 24px);
-  margin-top: clamp(12px, 2vh, 28px);
+  padding-left: clamp(12px, 1.5 * var(--vw), 24px);
+  margin-top: clamp(12px, 2 * var(--vh), 28px);
 }
 section.slide.dark .content blockquote { border-left-color: var(--brand); }
 
@@ -355,22 +370,22 @@ section.slide.dark .content td { border-bottom-color: color-mix(in srgb, var(--o
 
 .content img {
   max-width: 100%;
-  max-height: 50vh;
+  max-height: calc(50 * var(--vh));
   object-fit: cover;
   border-radius: 12px;
   box-shadow: 0 4px 24px rgba(0,0,0,0.15);
 }
-.content figure { display: flex; flex-direction: column; gap: clamp(6px, 1vh, 12px); }
+.content figure { display: flex; flex-direction: column; gap: clamp(6px, var(--vh), 12px); }
 .content figcaption {
   font-family: var(--font-mono);
-  font-size: clamp(10px, 1vw, 16px);
+  font-size: clamp(10px, var(--vw), 16px);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   opacity: 0.7;
 }
 
 /* ::: columns / ::: column fenced divs */
-.content .columns { flex-direction: row; gap: clamp(24px, 3vw, 48px); align-items: flex-start; }
+.content .columns { flex-direction: row; gap: clamp(24px, 3 * var(--vw), 48px); align-items: flex-start; }
 .content .columns.center { align-items: center; }
 .content .column { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: var(--gap-item); }
 
@@ -440,4 +455,12 @@ section.slide.cover .content .raw-html { color: var(--on-dark); }
   .reveal > * { opacity: 1; transform: none; }
   .reveal.reveal-dismiss { display: none !important; }
   .reveal-counter { display: none; }
+  section.slide.overfull > :is(.center-y, .cover-body) { overflow: hidden; }
 }
+
+/* Set by the fit script just before printing: lays the slides out at the
+   print page size (13.333in x 7.5in = 1280 x 720 CSS px) on screen, so
+   content is scaled to fit the page rather than the window. */
+html.print-fit { --vw: 12.8px; --vh: 7.2px; }
+html.print-fit section.slide { width: 1280px; }
+html.print-fit .reveal.reveal-dismiss { display: none !important; }

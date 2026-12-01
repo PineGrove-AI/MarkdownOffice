@@ -64,6 +64,78 @@ import Slides from "../../content/%%DECK%%/slides.astro";
           }
         }
 
+        // --- fit content between header and footer ---
+        // If a slide's content is taller (or wider) than the space between
+        // its header and footer, scale it down with CSS zoom, which reflows
+        // text to the narrower width, so it fits. Re-run whenever the
+        // available space or the content's size changes: resize and
+        // browser zoom, web fonts and images loading, reveal-dismiss and print.
+
+        const MIN_ZOOM = 0.5;
+
+        function fitSlide(slide: Element) {
+          const area = slide.querySelector(":scope > .center-y, :scope > .cover-body") as HTMLElement | null;
+          if (!area) return;
+          const items = Array.from(area.children) as HTMLElement[];
+          const setZoom = (z: number) => items.forEach((el) => (el.style.zoom = z === 1 ? "" : String(z)));
+          const overflows = () =>
+            area.scrollHeight > area.clientHeight + 1 || area.scrollWidth > area.clientWidth + 1;
+
+          slide.classList.remove("overfull");
+          setZoom(1);
+          if (!overflows()) return;
+
+          setZoom(MIN_ZOOM);
+          if (overflows()) {
+            // Too much content to shrink legibly: let it scroll instead
+            slide.classList.add("overfull");
+            const n = Array.from(document.querySelectorAll("section.slide")).indexOf(slide) + 1;
+            console.warn(`mdo: slide ${n} has more content than fits, even at ${MIN_ZOOM * 100}% size`);
+            return;
+          }
+
+          let lo = MIN_ZOOM, hi = 1;
+          while (hi - lo > 0.01) {
+            const mid = (lo + hi) / 2;
+            setZoom(mid);
+            if (overflows()) hi = mid; else lo = mid;
+          }
+          setZoom(lo);
+        }
+
+        function fitAll() {
+          document.querySelectorAll("section.slide").forEach(fitSlide);
+        }
+
+        let fitQueued = false;
+        function queueFitAll() {
+          if (fitQueued) return;
+          fitQueued = true;
+          requestAnimationFrame(() => {
+            fitQueued = false;
+            fitAll();
+          });
+        }
+
+        fitAll();
+        window.addEventListener("resize", queueFitAll);
+        document.fonts.ready.then(queueFitAll);
+        document.fonts.addEventListener("loadingdone", queueFitAll);
+        document.querySelectorAll("section.slide img").forEach((img) => {
+          if (!(img as HTMLImageElement).complete) img.addEventListener("load", queueFitAll, { once: true });
+        });
+
+        // Print pages are 16:9 whatever the window's shape: lay the slides
+        // out at page size and fit them to that, then restore afterwards.
+        window.addEventListener("beforeprint", () => {
+          document.documentElement.classList.add("print-fit");
+          fitAll();
+        });
+        window.addEventListener("afterprint", () => {
+          document.documentElement.classList.remove("print-fit");
+          fitAll();
+        });
+
         // --- reveal step-through ---
 
         function activeReveals() {
@@ -88,6 +160,8 @@ import Slides from "../../content/%%DECK%%/slides.astro";
               container.addEventListener("transitionend", () => {
                 if (container.classList.contains("dismissed")) {
                   container.style.display = "none";
+                  // The following content now has more room
+                  fitSlide(container.closest("section.slide")!);
                 }
               }, { once: true });
               return true; // consumed
@@ -107,6 +181,7 @@ import Slides from "../../content/%%DECK%%/slides.astro";
               // force reflow so the browser sees display change before removing dismissed
               container.offsetHeight;
               container.classList.remove("dismissed");
+              fitSlide(container.closest("section.slide")!);
               return true;
             }
             const children = Array.from(container.children);
