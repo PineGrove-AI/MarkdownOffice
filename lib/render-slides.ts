@@ -261,7 +261,9 @@ async function inlineImages(html: string, searchDirs: string[]): Promise<string>
 
   for (const [, , src] of html.matchAll(re)) {
     if (replacements.has(src) || /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(src)) continue;
-    let rel = src.replaceAll("&amp;", "&");
+    // Drop any query or fragment (e.g. a `?v=2` cache-buster): it's a URL
+    // detail, not part of the file name
+    let rel = src.replaceAll("&amp;", "&").replace(/[?#].*$/, "");
     try {
       rel = decodeURIComponent(rel);
     } catch {

@@ -91,7 +91,9 @@ export async function renderPdf(options: RenderOptions): Promise<RenderResult> {
     // ── Invoke pandoc ───────────────────────────────────────────────────
     const pandocArgs = [
       ...expandedPaths,
-      "--from=markdown+lists_without_preceding_blankline",
+      // GitHub-style heading ids, so links from a TOC generated for the
+      // repo's Markdown view (e.g. `#mdo-configjson`) resolve in the PDF
+      "--from=markdown+lists_without_preceding_blankline+gfm_auto_identifiers",
       "--pdf-engine=typst",
       `--pdf-engine-opt=--root=/`,
       `--resource-path=${resourceDir}:${rootDir}`,
