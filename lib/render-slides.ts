@@ -414,7 +414,7 @@ async function buildSlides(
   const batch = new HtmlBatch(ast["pandoc-api-version"]);
 
   interface Pending {
-    slide: Omit<Slide, "title" | "subtitle" | "body">;
+    slide: Omit<Slide, "title" | "subtitle" | "body" | "notes">;
     title: number | null;
     subtitle: number | null;
     body: number[];
