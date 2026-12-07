@@ -1,7 +1,14 @@
 // deno-lint-ignore-file no-explicit-any
 import { basename, dirname, extname, isAbsolute, join, resolve } from "jsr:@std/path";
 import { encodeBase64 } from "jsr:@std/encoding/base64";
-import { type BrandConfig, findLogo, loadConfig, showConfig, SLIDES_THEME_KEYS } from "./config.ts";
+import {
+  type BrandConfig,
+  findLogo,
+  loadConfig,
+  showConfig,
+  type SlidesChromeMode,
+  SLIDES_THEME_KEYS,
+} from "./config.ts";
 import * as ui from "./ui.ts";
 import { type DocMeta, extractFrontmatter } from "./frontmatter.ts";
 import { expandIncludes } from "./includes.ts";
@@ -539,14 +546,22 @@ function slideComment(index: string, s: Slide): string {
   return `<!-- ======== SLIDE ${index} — ${name} ======== -->`;
 }
 
-function slideAstro(index: string, s: Slide): string {
+/** How much of the header and footer to show (slides_header/slides_footer.mode). */
+interface Chrome {
+  header: SlidesChromeMode;
+  footer: SlidesChromeMode;
+}
+
+function slideAstro(index: string, s: Slide, chrome: Chrome): string {
   const light = s.layout === "cover" || s.classes.includes("dark");
   const sectionClass = ["slide", ...s.classes.filter((c) => c !== "center")].join(" ");
-  const brand = light ? `<Brand variant="light" />` : `<Brand />`;
+  const brandProps = [light && `variant="light"`, chrome.header === "simple" && "simple"].filter(Boolean);
+  const brand = `<Brand${brandProps.map((p) => " " + p).join("")} />`;
   const label = s.label ? `<span>{label}</span>` : `<span></span>`;
 
-  const imports = [`import Brand from "../../../src/components/Brand.astro";`];
-  if (s.layout !== "cover") imports.push(`import brand from "../../../src/brand.json";`);
+  const imports: string[] = [];
+  if (chrome.header !== "none") imports.push(`import Brand from "../../../src/components/Brand.astro";`);
+  if (s.layout !== "cover" && chrome.footer === "full") imports.push(`import brand from "../../../src/brand.json";`);
   const frontmatter = [
     imports.join("\n"),
     consts({
@@ -560,7 +575,7 @@ function slideAstro(index: string, s: Slide): string {
     }),
   ].filter(Boolean).join("\n\n");
 
-  const header = `  <div class="deck-header">
+  const header = chrome.header === "none" ? "" : `  <div class="deck-header">
     ${brand}
     ${label}
   </div>`;
@@ -612,8 +627,9 @@ ${indent(parts.join("\n\n"), 2)}
     main = `  <div class="center-y">
 ${indent(inner, 4)}
   </div>`;
-    bottom = `  <div class="deck-footer">
-    <span>{brand.name}</span>
+    // The empty span keeps the number on the right in "simple" mode
+    bottom = chrome.footer === "none" ? "" : `  <div class="deck-footer">
+    <span>${chrome.footer === "full" ? "{brand.name}" : ""}</span>
     <span>${s.number}</span>
   </div>`;
   }
@@ -624,11 +640,7 @@ ${frontmatter}
 
 ${slideComment(index, s)}
 <section class="${sectionClass}">
-${header}
-
-${main}
-
-${bottom}
+${[header, main, bottom].filter(Boolean).join("\n\n")}
 </section>
 `;
 }
@@ -639,7 +651,7 @@ interface DeckFiles {
   index: string;
 }
 
-function deckAstro(slides: Slide[]): DeckFiles {
+function deckAstro(slides: Slide[], chrome: Chrome): DeckFiles {
   const files = new Map<string, string>();
   const imports: string[] = [];
   const tags: string[] = [];
@@ -653,7 +665,7 @@ function deckAstro(slides: Slide[]): DeckFiles {
     while (used.has(component)) component += index;
     used.add(component);
 
-    files.set(file, slideAstro(index, s));
+    files.set(file, slideAstro(index, s, chrome));
     imports.push(`import ${component} from "./slides/${file}";`);
     tags.push(`<${component} />`);
   });
@@ -776,7 +788,10 @@ export async function prepareSlidesProject(
   // ── Build slide models ────────────────────────────────────────────
   const imageDirs = mode === "build" ? [assetDir, rootDir] : null;
   const slides = await buildSlides(fullMarkdown, meta, imageDirs);
-  const deck = deckAstro(slides);
+  const deck = deckAstro(slides, {
+    header: config.slides_header?.mode ?? "full",
+    footer: config.slides_footer?.mode ?? "full",
+  });
 
   // ── Write the Astro project ───────────────────────────────────────
   const deckName = slugify(basename(input, ".md")) || "deck";

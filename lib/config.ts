@@ -13,6 +13,18 @@ export interface BrandConfig {
   toc_depth?: number;
   /** Optional slide colours, keyed by SLIDES_THEME_KEYS or raw "--css-var" names */
   slides_theme?: Record<string, string>;
+  /** Slide header: logo, company name and slide label */
+  slides_header?: SlidesChromeConfig;
+  /** Slide footer: company name, reveal counter and slide number */
+  slides_footer?: SlidesChromeConfig;
+}
+
+export const SLIDES_CHROME_MODES = ["full", "simple", "none"] as const;
+export type SlidesChromeMode = typeof SLIDES_CHROME_MODES[number];
+
+export interface SlidesChromeConfig {
+  /** "full" (default), "simple" or "none" */
+  mode?: SlidesChromeMode;
 }
 
 /** slides_theme keys → the CSS custom properties they set in the slide design. */
@@ -86,6 +98,20 @@ function parseAndValidate(text: string, path: string): BrandConfig {
             `(or a raw CSS custom property such as "--my-var")`,
         );
       }
+    }
+  }
+
+  for (const key of ["slides_header", "slides_footer"]) {
+    const chrome = raw[key];
+    if (chrome === undefined) continue;
+    if (typeof chrome !== "object" || chrome === null || Array.isArray(chrome)) {
+      throw new Error(`${path}: "${key}" must be an object, such as { "mode": "simple" }`);
+    }
+    for (const k of Object.keys(chrome)) {
+      if (k !== "mode") throw new Error(`${path}: unknown ${key} key "${k}". Valid keys: mode`);
+    }
+    if (chrome.mode !== undefined && !SLIDES_CHROME_MODES.includes(chrome.mode)) {
+      throw new Error(`${path}: "${key}.mode" must be one of ${SLIDES_CHROME_MODES.join(", ")}`);
     }
   }
 

@@ -3,13 +3,16 @@ import brand from "../brand.json";
 
 interface Props {
   variant?: "dark" | "light";
+  /** Logo only, without the company name (the name is shown when there's no logo) */
+  simple?: boolean;
 }
-const { variant = "dark" } = Astro.props;
+const { variant = "dark", simple = false } = Astro.props;
+const showName = !simple || !brand.logo;
 ---
 
 <div class:list={["brand", variant]}>
-  {brand.logo && <span class="brand-logo" aria-hidden="true"></span>}
-  <span><span class="prefix">{brand.prefix}</span><span class="highlight">{brand.highlight}</span></span>
+  {brand.logo && <span class="brand-logo" aria-hidden={showName ? "true" : undefined} role={showName ? undefined : "img"} aria-label={showName ? undefined : brand.name}></span>}
+  {showName && <span><span class="prefix">{brand.prefix}</span><span class="highlight">{brand.highlight}</span></span>}
 </div>
 
 <style>

@@ -32,6 +32,7 @@
   * [Slide attributes](#slide-attributes)
   * [Slide navigation](#slide-navigation)
   * [Slide examples](#slide-examples)
+  * [Header and footer](#header-and-footer)
   * [Slide styling](#slide-styling)
 
 <!-- mtoc-end -->
@@ -264,6 +265,14 @@ Slides need **Node.js (>= 18.17) and npm** in addition to pandoc. On first use, 
 | `--pdf` | Also print the deck to a PDF next to the HTML (`<output>.pdf`). Can't be combined with `--watch` |
 | `--root` | Document root for mdo-config.json and logo (default: cwd) |
 
+Slide-specific config in `mdo-config.json`:
+
+| Field | Required | Description |
+| --- | --- | --- |
+| `slides_header` | No | `{ "mode": ... }`: what the header at the top of each slide shows. See [Header and footer](#header-and-footer) |
+| `slides_footer` | No | `{ "mode": ... }`: what the footer at the bottom of each slide shows. See [Header and footer](#header-and-footer) |
+| `slides_theme` | No | Colours and fonts. See [Slide styling](#slide-styling) |
+
 ### Slides as PDF
 
 `mdo slides deck.md --pdf` builds the HTML deck as usual, then prints it to `deck.pdf` in a headless browser: one 16:9 page per slide, showing each slide's final state. Every reveal step is visible, and `reveal-dismiss` blocks are left out because they collapse before the slide ends.
@@ -386,6 +395,23 @@ mdo slides deck.md --pdf                      # also print deck.pdf, one slide p
 mdo slides presentations/                     # merge a directory of .md files
 mdo slides deck.md --output build/slides.html
 ```
+
+### Header and footer
+
+Every slide has a header (logo, company name and the slide's `label`) and every slide except cover slides has a footer (company name, reveal counter and slide number). Set how much of each to show with `slides_header` and `slides_footer` in `mdo-config.json`:
+
+```json
+{
+  "slides_header": { "mode": "simple" },
+  "slides_footer": { "mode": "none" }
+}
+```
+
+| Mode | Header | Footer |
+| --- | --- | --- |
+| `full` (default) | Logo, company name, slide label | Company name, reveal counter, slide number |
+| `simple` | Logo and slide label (the company name stands in when there's no logo) | Reveal counter and slide number |
+| `none` | Nothing. Slide content gets the space | Nothing. Slide content gets the space |
 
 ### Slide styling
 
