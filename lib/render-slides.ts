@@ -71,7 +71,7 @@ interface Slide {
   metaRight: string;
   /** Show the logo next to the subtitle (generated title slide only) */
   logoMark: boolean;
-  /** Footer number ("00", "01", ...) — cover slides have none */
+  /** Footer number ("01", "02", ...) - cover slides have none */
   number: string | null;
 }
 
@@ -504,7 +504,7 @@ async function buildSlides(
     return imageDirs ? await inlineImages(h, imageDirs) : h;
   };
 
-  let counter = 0;
+  let counter = 1;
   const slides: Slide[] = [];
   for (const p of pending) {
     const [first, ...steps] = await Promise.all(p.body.map(get));
