@@ -199,8 +199,8 @@ section.slide.dark .deck-header { color: color-mix(in srgb, var(--on-dark) 50%, 
 section.slide.dark .deck-footer { color: color-mix(in srgb, var(--on-dark) 50%, transparent); }
 
 .reveal-counter {
-  transition: opacity 0.3s ease;
   font-variant-numeric: tabular-nums;
+  white-space: pre;
 }
 
 /* ---------- cover ---------- */
@@ -410,8 +410,9 @@ section.slide.cover .content .raw-html { color: var(--on-dark); }
 }
 .content .raw-html :not(pre) > code { background: none; padding: 0; border-radius: 0; }
 
-/* ::: notes fenced divs are speaker notes — never shown on the slide */
-.content .notes { display: none; }
+/* ::: notes fenced divs are speaker notes: never shown on the slide, only
+   in the speaker view */
+section.slide .notes { display: none; }
 
 /* ---------- reveal (step-through bullets) ---------- */
 /* Add class="reveal" to any container. Its direct children
@@ -464,3 +465,83 @@ section.slide.cover .content .raw-html { color: var(--on-dark); }
 html.print-fit { --vw: 12.8px; --vh: 7.2px; }
 html.print-fit section.slide { width: 1280px; }
 html.print-fit .reveal.reveal-dismiss { display: none !important; }
+
+/* ---------- speaker view (S) ----------
+   The pop-out window built by index.astro: current and next slide, reveal
+   step, timer and notes. It copies the deck's stylesheets, so the previews
+   look exactly like the slides. They are laid out at the print size
+   (1280 x 720) and scaled to fit their box. */
+html.mdo-speaker {
+  --vw: 12.8px; --vh: 7.2px;
+  --speaker-bg: #161817;
+  --speaker-fg: #E8E6E1;
+  --speaker-dim: #8E928E;
+  --speaker-line: #2A2E2C;
+  scroll-snap-type: none;
+  overflow: hidden;
+}
+html.mdo-speaker body {
+  display: flex; flex-direction: column;
+  background: var(--speaker-bg); color: var(--speaker-fg);
+}
+.speaker-bar {
+  display: flex; align-items: baseline; gap: 24px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--speaker-line);
+  font-family: var(--font-mono); font-size: 14px;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  font-variant-numeric: tabular-nums;
+  color: var(--speaker-dim);
+}
+.speaker-position { color: var(--speaker-fg); font-weight: 600; }
+.speaker-timer {
+  margin-left: auto; padding: 0; border: 0; background: none; cursor: pointer;
+  font: inherit; font-size: 20px; letter-spacing: inherit; color: var(--speaker-fg);
+}
+.speaker-main {
+  flex: 1; min-height: 0;
+  display: grid; grid-template-columns: 3fr 2fr; gap: 20px;
+  padding: 20px;
+}
+.speaker-current, .speaker-next, .speaker-side {
+  display: flex; flex-direction: column; gap: 8px; min-height: 0;
+}
+.speaker-side { gap: 20px; }
+.speaker-label {
+  font-family: var(--font-mono); font-size: 12px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--speaker-dim);
+}
+.speaker-stage { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.speaker-next .speaker-stage { flex: none; aspect-ratio: 16 / 9; }
+.speaker-frame {
+  position: absolute; top: 0; left: 0;
+  width: 1280px; height: 720px;
+  transform-origin: 0 0;
+}
+.speaker-frame section.slide { width: 1280px; height: 720px; border-radius: 12px; }
+.speaker-stage.end { border: 1px dashed var(--speaker-line); border-radius: 8px; }
+.speaker-stage.end::after {
+  content: "End of deck";
+  position: absolute; inset: 0; display: grid; place-items: center;
+  color: var(--speaker-dim);
+}
+.speaker-notes {
+  flex: 1; min-height: 0; overflow-y: auto;
+  font-size: 20px; line-height: 1.5;
+}
+.speaker-notes > * + * { margin-top: 0.6em; }
+.speaker-notes :is(p, ul, ol) { margin-bottom: 0; }
+.speaker-notes :is(ul, ol) { padding-left: 1.2em; }
+.speaker-notes.empty::before { content: "No notes for this slide"; color: var(--speaker-dim); }
+@media (max-width: 720px) {
+  .speaker-main { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+  .speaker-current .speaker-stage { flex: none; aspect-ratio: 16 / 9; }
+}
+/* The deck was closed or reloaded and couldn't reconnect */
+html.mdo-speaker.disconnected body::after {
+  content: "The presentation was closed or reloaded. Press S in it to reconnect.";
+  position: fixed; inset: 0; display: grid; place-items: center; padding: 40px;
+  background: color-mix(in srgb, var(--speaker-bg) 85%, transparent);
+  font-size: 20px; text-align: center;
+}

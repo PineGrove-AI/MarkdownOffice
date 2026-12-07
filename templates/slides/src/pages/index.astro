@@ -73,7 +73,7 @@ import Slides from "../../content/%%DECK%%/slides.astro";
 
         const MIN_ZOOM = 0.5;
 
-        function fitSlide(slide: Element) {
+        function fitSlide(slide: Element, warn = true) {
           const area = slide.querySelector(":scope > .center-y, :scope > .cover-body") as HTMLElement | null;
           if (!area) return;
           const items = Array.from(area.children) as HTMLElement[];
@@ -89,6 +89,7 @@ import Slides from "../../content/%%DECK%%/slides.astro";
           if (overflows()) {
             // Too much content to shrink legibly: let it scroll instead
             slide.classList.add("overfull");
+            if (!warn) return;
             const n = Array.from(document.querySelectorAll("section.slide")).indexOf(slide) + 1;
             console.warn(`mdo: slide ${n} has more content than fits, even at ${MIN_ZOOM * 100}% size`);
             return;
@@ -199,26 +200,21 @@ import Slides from "../../content/%%DECK%%/slides.astro";
         // --- reveal counter indicator ---
 
         function updateRevealCounter() {
+          // First: slides without a footer (like the title slide) return early below
+          updateSpeaker();
+
           const slide = currentSlide();
           if (!slide) return;
-          const footer = slide.querySelector(".deck-footer");
-          if (!footer) return;
+          // Postfix to the slide number in the footer, e.g. "01 - 1/3"
+          const counter = slide.querySelector(".deck-footer .reveal-counter");
+          if (!counter) return;
 
-          // Ensure counter element exists in this footer
-          let counter = footer.querySelector(".reveal-counter") as HTMLElement | null;
-          if (!counter) {
-            counter = document.createElement("span");
-            counter.className = "reveal-counter";
-            // Insert as middle child (between brand and slide number)
-            const lastChild = footer.lastElementChild;
-            if (lastChild) {
-              footer.insertBefore(counter, lastChild);
-            } else {
-              footer.appendChild(counter);
-            }
-          }
+          const { shown, total } = revealProgress(slide);
+          counter.textContent = total === 0 || noReveal ? "" : ` - ${shown}/${total}`;
+        }
 
-          // Count total and visible reveal steps on this slide
+        // Count total and visible reveal steps on a slide
+        function revealProgress(slide: Element) {
           const reveals = Array.from(slide.querySelectorAll(".reveal:not(.dismissed)"));
           let total = 0;
           let shown = 0;
@@ -227,21 +223,250 @@ import Slides from "../../content/%%DECK%%/slides.astro";
             total += children.length;
             shown += children.filter((c) => c.classList.contains("visible")).length;
           }
-
-          if (total === 0 || noReveal) {
-            counter.style.opacity = "0";
-          } else {
-            counter.textContent = `${shown} / ${total}`;
-            counter.style.opacity = "1";
-          }
+          return { shown, total };
         }
 
         // Update counter on scroll (slide change)
         window.addEventListener("scroll", updateRevealCounter, { passive: true });
+
+        // --- speaker view ---
+        // S opens a pop-out window with the current and next slide, the
+        // reveal step, a timer and the slide's `::: notes`, so the deck
+        // itself can be screen shared. The window is an about:blank page
+        // that this script builds and updates directly, which works the
+        // same from a local file and the dev server. Keys pressed in it
+        // drive the deck.
+
+        // The window's name is kept per tab, so a reloaded deck can find it again
+        const SPEAKER_KEY = "mdo-speaker";
+        const SPEAKER_FEATURES = "popup,width=1100,height=700";
+        let speaker: Window | null = null;
+        let speakerState = "";
+        let speakerTimer: ReturnType<typeof setInterval> | undefined;
+
+        function storedSpeakerName() {
+          try {
+            return sessionStorage.getItem(SPEAKER_KEY);
+          } catch {
+            return null;
+          }
+        }
+
+        function storeSpeakerName(name: string | null) {
+          try {
+            if (name) sessionStorage.setItem(SPEAKER_KEY, name);
+            else sessionStorage.removeItem(SPEAKER_KEY);
+          } catch {
+            // storage unavailable: the window just won't reconnect after a reload
+          }
+        }
+
+        function openSpeaker() {
+          if (speaker && !speaker.closed) {
+            speaker.focus();
+            return;
+          }
+          let name = storedSpeakerName() ?? SPEAKER_KEY;
+          let win = window.open("", name, SPEAKER_FEATURES);
+          if (win && !attachSpeaker(win, name)) {
+            // A window left over from before a reload of a local file is
+            // out of reach: replace it with a new one
+            win.close();
+            name = `${SPEAKER_KEY}-${Date.now()}`;
+            win = window.open("", name, SPEAKER_FEATURES);
+            if (win) attachSpeaker(win, name);
+          }
+          win?.focus();
+        }
+
+        function attachSpeaker(win: Window, name: string): boolean {
+          let doc: Document;
+          try {
+            doc = win.document;
+          } catch {
+            return false;
+          }
+          speaker = win;
+          speakerState = "";
+          storeSpeakerName(name);
+
+          // Keep the timer running across reconnects
+          const started = doc.documentElement.dataset.started || String(Date.now());
+          const html = doc.createElement("html");
+          html.className = "mdo-speaker";
+          html.dataset.started = started;
+
+          const head = doc.createElement("head");
+          head.innerHTML = `<meta charset="utf-8"><base href="${location.href.replace(/"/g, "&quot;")}">`;
+          const title = doc.createElement("title");
+          title.textContent = `Speaker view · ${document.title}`;
+          head.append(title);
+          for (const el of document.head.querySelectorAll("style, link[rel=stylesheet], link[rel=preconnect]")) {
+            head.append(doc.importNode(el, true));
+          }
+
+          const body = doc.createElement("body");
+          body.innerHTML = `
+            <header class="speaker-bar">
+              <span class="speaker-position"></span>
+              <span class="speaker-step"></span>
+              <button class="speaker-timer" title="Reset the timer"></button>
+              <span class="speaker-clock"></span>
+            </header>
+            <main class="speaker-main">
+              <div class="speaker-current"><div class="speaker-stage"><div class="speaker-frame"></div></div></div>
+              <div class="speaker-side">
+                <div class="speaker-next">
+                  <span class="speaker-label">Next</span>
+                  <div class="speaker-stage"><div class="speaker-frame"></div></div>
+                </div>
+                <div class="speaker-notes"></div>
+              </div>
+            </main>`;
+          html.append(head, body);
+          // Listeners live on elements replaced on reconnect, so they don't pile up
+          doc.replaceChild(html, doc.documentElement);
+
+          html.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowRight" || e.key === "ArrowDown" || e.key === " ") {
+              e.preventDefault();
+              forward();
+            } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+              e.preventDefault();
+              back();
+            }
+          });
+          body.querySelector(".speaker-timer")!.addEventListener("click", () => {
+            html.dataset.started = String(Date.now());
+            tickSpeaker();
+          });
+
+          // Scale the 1280 x 720 previews to their boxes
+          const observer = new (win as typeof window).ResizeObserver((entries) => {
+            for (const { target } of entries) {
+              const stage = target as HTMLElement;
+              const frame = stage.firstElementChild as HTMLElement;
+              const k = Math.min(stage.clientWidth / 1280, stage.clientHeight / 720);
+              const x = (stage.clientWidth - 1280 * k) / 2;
+              const y = (stage.clientHeight - 720 * k) / 2;
+              frame.style.transform = `translate(${x}px, ${y}px) scale(${k})`;
+            }
+          });
+          body.querySelectorAll(".speaker-stage").forEach((stage) => observer.observe(stage));
+
+          doc.fonts.addEventListener("loadingdone", () => {
+            body.querySelectorAll(".speaker-frame > section.slide").forEach((s) => fitSlide(s, false));
+          });
+          win.addEventListener("pagehide", () => {
+            // Closed by the user (a reload of the deck doesn't unload it)
+            if (speaker === win) {
+              speaker = null;
+              storeSpeakerName(null);
+            }
+          });
+
+          clearInterval(speakerTimer);
+          speakerTimer = setInterval(tickSpeaker, 1000);
+          tickSpeaker();
+          updateSpeaker();
+          return true;
+        }
+
+        function tickSpeaker() {
+          if (!speaker || speaker.closed) {
+            clearInterval(speakerTimer);
+            return;
+          }
+          const doc = speaker.document;
+          const elapsed = Math.floor((Date.now() - Number(doc.documentElement.dataset.started)) / 1000);
+          const pad = (n: number) => String(n).padStart(2, "0");
+          doc.querySelector(".speaker-timer")!.textContent =
+            `${pad(Math.floor(elapsed / 3600))}:${pad(Math.floor(elapsed / 60) % 60)}:${pad(elapsed % 60)}`;
+          doc.querySelector(".speaker-clock")!.textContent =
+            new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        }
+
+        function updateSpeaker() {
+          if (!speaker || speaker.closed) return;
+          const slides = Array.from(document.querySelectorAll("section.slide"));
+          const index = currentSlideIndex();
+          const slide = slides[index];
+          if (!slide) return;
+          const { shown, total } = revealProgress(slide);
+
+          const state = `${index}:${shown}:${total}`;
+          if (state === speakerState) return;
+          speakerState = state;
+
+          const doc = speaker.document;
+          doc.querySelector(".speaker-position")!.textContent = `Slide ${index + 1} / ${slides.length}`;
+          doc.querySelector(".speaker-step")!.textContent =
+            total === 0 || noReveal ? "" : `Step ${shown} / ${total}`;
+          showSlide(doc.querySelector(".speaker-current .speaker-stage")!, slide, false);
+          showSlide(doc.querySelector(".speaker-next .speaker-stage")!, slides[index + 1] ?? null, true);
+
+          const notes = doc.querySelector(".speaker-notes")!;
+          notes.innerHTML = Array.from(slide.querySelectorAll(".notes")).map((n) => n.innerHTML).join("\n");
+          notes.classList.toggle("empty", !notes.textContent!.trim());
+          notes.scrollTop = 0;
+        }
+
+        // Put a copy of a slide in a preview box: as it is now, or (for the
+        // next slide) in its final state with every step shown, like in print
+        function showSlide(stage: Element, slide: Element | null, final: boolean) {
+          const frame = stage.firstElementChild!;
+          stage.classList.toggle("end", !slide);
+          if (!slide) {
+            frame.replaceChildren();
+            return;
+          }
+          const copy = stage.ownerDocument.importNode(slide, true);
+          if (final) {
+            copy.querySelectorAll(".reveal > *").forEach((el) => el.classList.add("visible"));
+            copy.querySelectorAll(".reveal-dismiss").forEach((el) => el.remove());
+          }
+          frame.replaceChildren(copy);
+          fitSlide(copy, false);
+          copy.querySelectorAll("img").forEach((img) => {
+            if (!img.complete) img.addEventListener("load", () => fitSlide(copy, false), { once: true });
+          });
+        }
+
+        window.addEventListener("pagehide", () => {
+          // Left open across a reload; reconnected (and rebuilt) on load
+          try {
+            speaker?.document.documentElement.classList.add("disconnected");
+          } catch {
+            // already out of reach
+          }
+        });
+
+        // Reconnect to a speaker window left open across a reload. This
+        // only finds an existing window: without a click, browsers block new ones.
+        const speakerName = storedSpeakerName();
+        if (speakerName) {
+          const win = window.open("", speakerName);
+          if (!win || !attachSpeaker(win, speakerName)) storeSpeakerName(null);
+        }
+
         // Initial update
         updateRevealCounter();
 
         // --- keyboard & click handlers ---
+
+        function forward() {
+          if (!revealNext()) {
+            goToSlide(currentSlideIndex() + 1);
+          }
+          updateRevealCounter();
+        }
+
+        function back() {
+          if (!revealPrev()) {
+            goToSlide(currentSlideIndex() - 1);
+          }
+          updateRevealCounter();
+        }
 
         document.addEventListener("keydown", (e) => {
           if (
@@ -250,26 +475,20 @@ import Slides from "../../content/%%DECK%%/slides.astro";
             e.key === " "
           ) {
             e.preventDefault();
-            if (!revealNext()) {
-              goToSlide(currentSlideIndex() + 1);
-            }
-            updateRevealCounter();
+            forward();
           } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
             e.preventDefault();
-            if (!revealPrev()) {
-              goToSlide(currentSlideIndex() - 1);
-            }
-            updateRevealCounter();
+            back();
+          } else if ((e.key === "s" || e.key === "S") && !e.metaKey && !e.ctrlKey && !e.altKey) {
+            e.preventDefault();
+            openSpeaker();
           }
         });
 
         document.addEventListener("click", (e) => {
           // Ignore clicks on links/buttons
           if ((e.target as HTMLElement).closest("a, button")) return;
-          if (!revealNext()) {
-            goToSlide(currentSlideIndex() + 1);
-          }
-          updateRevealCounter();
+          forward();
         });
       });
     </script>

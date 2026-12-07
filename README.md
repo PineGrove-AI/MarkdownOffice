@@ -305,7 +305,7 @@ Within a slide:
 * `::: reveal` reveals each child block of the div in turn.
 * `:::: columns` with `::: column` children lays content out side by side, top-aligned (`:::: {.columns .center}` centres them vertically).
 * Fenced divs stack their children with the standard gap; add `{.stack-tight}` or `{.stack-loose}` for tighter or looser spacing.
-* `::: notes` holds speaker notes, which are never shown.
+* `::: notes` holds speaker notes. They're never shown on the slide, only in the [speaker view](#speaker-view).
 * Raw HTML in a ```` ```{=html} ```` block is passed through untouched, for diagrams, SVGs or custom layouts. The Markdown content styles don't apply inside it, but the design's classes (`.reveal`, `.stack`, `.body`, `.eyebrow`, ...) and theme variables (`var(--brand)`, `var(--ink-2)`, ...) do. Local images in `<img src>` and SVG `<image href>` are embedded like Markdown images. Longer HTML can live in its own file: `!include diagram.html` inserts it as a raw HTML block.
 * `> blockquotes` render as call-outs; code blocks, tables and images are styled to match.
 
@@ -351,6 +351,10 @@ Here's what we've got for you today
 
 Please ask questions throughout!
 
+::: notes
+Introduce yourself before the agenda.
+:::
+
 # Getting to know *you* {.dark}
 
 ## The AI *stack* {eyebrow="The moving parts"}
@@ -384,7 +388,22 @@ Slide-specific front matter fields (in addition to `doc-title` and `doc-subtitle
 | Left / Up | Hide the last revealed step, then go to the previous slide |
 | Scroll | Move between slides |
 | `?noReveal=true` in the URL | Show every step at once |
+| S | Open the speaker view |
 | Ctrl+P | Print one 16:9 slide per page, as with `--pdf` |
+
+### Speaker view
+
+Press **S** to open the speaker view in its own window, so you can share the screen or window with the slides while you keep the speaker view to yourself. It shows:
+
+* the current slide, as the audience sees it
+* the next slide, with all of its steps shown
+* the slide number and the reveal step (e.g. `Step 2 / 4`)
+* the time since you opened it (click it to reset) and the current time
+* the slide's `::: notes`
+
+The arrow keys and Space work in the speaker view too, so you can drive the presentation from either window. If the presentation reloads (with `--watch`), the speaker view reconnects by itself. If it doesn't, press S in the presentation again.
+
+The browser may ask you to allow pop-ups the first time.
 
 ### Slide examples
 
@@ -398,7 +417,7 @@ mdo slides deck.md --output build/slides.html
 
 ### Header and footer
 
-Every slide has a header (logo, company name and the slide's `label`) and every slide except cover slides has a footer (company name, reveal counter and slide number). Set how much of each to show with `slides_header` and `slides_footer` in `mdo-config.json`:
+Every slide has a header (logo, company name and the slide's `label`) and every slide except cover slides has a footer (company name and slide number, with the reveal step appended, e.g. `01 - 1/3`). Set how much of each to show with `slides_header` and `slides_footer` in `mdo-config.json`:
 
 ```json
 {
@@ -409,8 +428,8 @@ Every slide has a header (logo, company name and the slide's `label`) and every 
 
 | Mode | Header | Footer |
 | --- | --- | --- |
-| `full` (default) | Logo, company name, slide label | Company name, reveal counter, slide number |
-| `simple` | Logo and slide label (the company name stands in when there's no logo) | Reveal counter and slide number |
+| `full` (default) | Logo, company name, slide label | Company name, slide number and reveal step |
+| `simple` | Logo and slide label (the company name stands in when there's no logo) | Slide number and reveal step |
 | `none` | Nothing. Slide content gets the space | Nothing. Slide content gets the space |
 
 ### Slide styling

@@ -65,6 +65,8 @@ interface Slide {
   title: string;
   subtitle: string;
   body: string;
+  /** Speaker notes from `::: notes` divs, shown in the speaker view */
+  notes: string;
   metaLeft: string;
   metaRight: string;
   /** Show the logo next to the subtitle (generated title slide only) */
@@ -193,6 +195,11 @@ function emphToBrand(inlines: Inline[]): Inline[] {
 /** `. . .` on its own line — pandoc's slide pause. */
 function isPause(b: Block): boolean {
   return b.t === "Para" && stringify(b.c) === ". . .";
+}
+
+/** A `::: notes` fenced div. */
+function isNotes(b: Block): boolean {
+  return b.t === "Div" && b.c[0][1].includes("notes");
 }
 
 /**
@@ -411,6 +418,7 @@ async function buildSlides(
     title: number | null;
     subtitle: number | null;
     body: number[];
+    notes: number | null;
   }
   const pending: Pending[] = [];
 
@@ -430,12 +438,16 @@ async function buildSlides(
     title: batch.add([{ t: "Plain", c: emphToBrand(cover.title) }]),
     subtitle: cover.subtitle.length ? batch.add([{ t: "Plain", c: cover.subtitle }]) : null,
     body: [],
+    notes: null,
   });
 
   for (const s of raw) {
     const classes = slideClasses(s);
     const kv = new Map(s.heading?.attr[2] ?? []);
-    const blocks = [...s.blocks];
+    // Speaker notes come out of the body, wherever they are on the slide,
+    // so they don't take the subtitle's place or count as content
+    const notes = s.blocks.filter(isNotes).flatMap((b) => b.c[1] as Block[]);
+    const blocks = s.blocks.filter((b) => !isNotes(b));
 
     let subtitle: number | null = null;
     if (
@@ -481,6 +493,7 @@ async function buildSlides(
       body: hasBody
         ? chunks.map((c) => batch.add(markIncrementalLists(c, meta.incremental)))
         : [],
+      notes: notes.length ? batch.add(notes) : null,
     });
   }
 
@@ -504,6 +517,7 @@ async function buildSlides(
       title: await get(p.title),
       subtitle: await get(p.subtitle),
       body: body.trim(),
+      notes: await get(p.notes),
       number: p.slide.layout === "cover" ? null : String(counter++).padStart(2, "0"),
     });
   }
@@ -570,6 +584,7 @@ function slideAstro(index: string, s: Slide, chrome: Chrome): string {
       title: s.title,
       subtitle: s.subtitle,
       body: s.body,
+      notes: s.notes,
       metaLeft: s.metaLeft,
       metaRight: s.metaRight,
     }),
@@ -627,12 +642,16 @@ ${indent(parts.join("\n\n"), 2)}
     main = `  <div class="center-y">
 ${indent(inner, 4)}
   </div>`;
-    // The empty span keeps the number on the right in "simple" mode
+    // The empty span keeps the number on the right in "simple" mode.
+    // index.astro fills .reveal-counter with the reveal step (e.g. "01 - 1/3").
     bottom = chrome.footer === "none" ? "" : `  <div class="deck-footer">
     <span>${chrome.footer === "full" ? "{brand.name}" : ""}</span>
-    <span>${s.number}</span>
+    <span>${s.number}<span class="reveal-counter"></span></span>
   </div>`;
   }
+
+  // Hidden on the slide, read by the speaker view (index.astro)
+  const notes = s.notes ? `  <aside class="notes" set:html={notes} />` : "";
 
   return `---
 ${frontmatter}
@@ -640,7 +659,7 @@ ${frontmatter}
 
 ${slideComment(index, s)}
 <section class="${sectionClass}">
-${[header, main, bottom].filter(Boolean).join("\n\n")}
+${[header, main, bottom, notes].filter(Boolean).join("\n\n")}
 </section>
 `;
 }
